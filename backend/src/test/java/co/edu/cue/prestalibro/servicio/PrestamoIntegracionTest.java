@@ -94,6 +94,19 @@ class PrestamoIntegracionTest {
                 .isEqualTo(LocalDate.of(2026, 12, 5));
         assertThat(libros.findById(tunel.getId()).orElseThrow().getEjemplaresDisponibles()).isEqualTo(3);
     }
+        // 1.4 Caso libre: devolver el mismo día de la fecha límite no genera multa y repone el ejemplar.
+    @Test
+    void devolverElMismoDiaDeLaFechaLimiteNoGeneraMulta() {
+        Estudiante daniela = crearEstudiante("Daniela Ospina");
+        Libro voragine = crearLibro("La vorágine", 1);
+        DetallePrestamo prestamo = servicio.prestar(daniela.getId(), voragine.getId(), LocalDate.of(2026, 12, 1));
+
+        DetallePrestamo devuelto = servicio.devolver(prestamo.id(), LocalDate.of(2026, 12, 8));
+
+        assertThat(devuelto.multa()).isZero();
+        assertThat(devuelto.estado()).isEqualTo("DEVUELTO");
+        assertThat(libros.findById(voragine.getId()).orElseThrow().getEjemplaresDisponibles()).isEqualTo(1);
+    }
     private Estudiante crearEstudiante(String nombre) {
         return estudiantes.save(new Estudiante("cod-" + nombre, nombre));
     }
