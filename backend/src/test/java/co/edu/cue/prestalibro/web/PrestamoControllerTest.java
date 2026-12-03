@@ -2,8 +2,11 @@
 package co.edu.cue.prestalibro.web;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -14,8 +17,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
 
 @WebMvcTest(PrestamoController.class)
 class PrestamoControllerTest {
@@ -37,9 +42,25 @@ class PrestamoControllerTest {
                 .andExpect(jsonPath("$[0].fechaLimite").value("2026-12-08"))
                 .andExpect(jsonPath("$[0].estado").value("ACTIVO"));
     }
+@Test
+    void crearUnPrestamoResponde201ConLocation() throws Exception {
+        when(servicio.prestar(1L, 4L, LocalDate.of(2026, 12, 1))).thenReturn(prestamoActivo(7L));
 
+        mockMvc.perform(post("/api/prestamos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"estudianteId": 1, "libroId": 4, "fechaPrestamo": "2026-12-01"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/prestamos/7"))
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.estado").value("ACTIVO"));
+
+        verify(servicio).prestar(1L, 4L, LocalDate.of(2026, 12, 1));
+    }
     private DetallePrestamo prestamoActivo(Long id) {
         return new DetallePrestamo(id, 1L, "Ana María Gómez", 4L, "El túnel",
                 LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 8), null, 0, "ACTIVO");
     }
+    
 }
