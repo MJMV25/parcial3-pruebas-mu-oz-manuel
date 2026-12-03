@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.annotation.Import;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
 
 @DataJpaTest
 @Import({PrestamoServicio.class, CalculadoraMulta.class})
@@ -42,7 +45,24 @@ class PrestamoIntegracionTest {
         assertThat(prestamos.findById(prestamo.id())).isPresent();
         assertThat(libros.findById(tunel.getId()).orElseThrow().getEjemplaresDisponibles()).isEqualTo(1);
     }
+    
+    @Test
+    void unEstudianteConTresPrestamosActivosNoPuedePedirUnCuarto() {
+        Estudiante carlos = crearEstudiante("Carlos Andrés Pérez");
+        Libro cienAnios = crearLibro("Cien años de soledad", 5);
+        Libro cleanCode = crearLibro("Clean Code", 1);
+        LocalDate fecha = LocalDate.of(2026, 12, 1);
+        servicio.prestar(carlos.getId(), cienAnios.getId(), fecha);
+        servicio.prestar(carlos.getId(), cienAnios.getId(), fecha);
+        servicio.prestar(carlos.getId(), cienAnios.getId(), fecha);
 
+        assertThatThrownBy(() -> servicio.prestar(carlos.getId(), cleanCode.getId(), fecha))
+                .isInstanceOf(OperacionNoPermitidaException.class)
+                .hasMessage("El estudiante ya tiene 3 préstamos activos");
+
+        assertThat(prestamos.countByEstudianteIdAndFechaDevolucionIsNull(carlos.getId())).isEqualTo(3);
+        assertThat(libros.findById(cleanCode.getId()).orElseThrow().getEjemplaresDisponibles()).isEqualTo(1);
+    }
     private Estudiante crearEstudiante(String nombre) {
         return estudiantes.save(new Estudiante("cod-" + nombre, nombre));
     }
