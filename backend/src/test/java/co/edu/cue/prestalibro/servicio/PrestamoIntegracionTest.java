@@ -45,7 +45,7 @@ class PrestamoIntegracionTest {
         assertThat(prestamos.findById(prestamo.id())).isPresent();
         assertThat(libros.findById(tunel.getId()).orElseThrow().getEjemplaresDisponibles()).isEqualTo(1);
     }
-    
+
     @Test
     void unEstudianteConTresPrestamosActivosNoPuedePedirUnCuarto() {
         Estudiante carlos = crearEstudiante("Carlos Andrés Pérez");
@@ -62,6 +62,22 @@ class PrestamoIntegracionTest {
 
         assertThat(prestamos.countByEstudianteIdAndFechaDevolucionIsNull(carlos.getId())).isEqualTo(3);
         assertThat(libros.findById(cleanCode.getId()).orElseThrow().getEjemplaresDisponibles()).isEqualTo(1);
+    }
+    @Test
+    void laMultaEsDeMilPorDiaDeRetrasoYNoSuperaElTope() {
+        Estudiante laura = crearEstudiante("Laura Valentina Ríos");
+        Libro sommerville = crearLibro("Ingeniería de software", 3);
+        LocalDate fechaPrestamo = LocalDate.of(2026, 12, 1);
+        DetallePrestamo primero = servicio.prestar(laura.getId(), sommerville.getId(), fechaPrestamo);
+        DetallePrestamo segundo = servicio.prestar(laura.getId(), sommerville.getId(), fechaPrestamo);
+
+        DetallePrestamo devueltoConRetraso = servicio.devolver(primero.id(), LocalDate.of(2026, 12, 11));
+        DetallePrestamo devueltoMuyTarde = servicio.devolver(segundo.id(), LocalDate.of(2027, 1, 15));
+
+        assertThat(devueltoConRetraso.multa()).isEqualTo(3_000);
+        assertThat(devueltoConRetraso.estado()).isEqualTo("DEVUELTO");
+        assertThat(devueltoMuyTarde.multa()).isEqualTo(20_000);
+        assertThat(prestamos.findById(segundo.id()).orElseThrow().getMulta()).isEqualTo(20_000);
     }
     private Estudiante crearEstudiante(String nombre) {
         return estudiantes.save(new Estudiante("cod-" + nombre, nombre));
