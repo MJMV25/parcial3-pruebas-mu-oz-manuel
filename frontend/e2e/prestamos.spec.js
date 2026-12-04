@@ -29,3 +29,16 @@ test('prestar un libro desde la pantalla muestra el aviso y el préstamo activo'
   await expect(page.getByTestId('prestamos-activos')).toContainText('Daniela Ospina')
   await expect(page.getByRole('button', { name: 'Devolver El túnel de Daniela Ospina' })).toBeVisible()
 })
+
+// 3.2 Límite visible: con 3 préstamos activos, el cuarto se rechaza y el error se muestra en pantalla.
+test('el cuarto préstamo de un estudiante muestra el error del límite', async ({ page, request }) => {
+  await prestarPorApi(request, 'Juan Felipe Cárdenas', 'Cien años de soledad', '2026-12-01')
+  await prestarPorApi(request, 'Juan Felipe Cárdenas', 'Cien años de soledad', '2026-12-01')
+  await prestarPorApi(request, 'Juan Felipe Cárdenas', 'Cien años de soledad', '2026-12-01')
+  await page.goto('/')
+
+  await prestarDesdeLaPantalla(page, 'Juan Felipe Cárdenas', 'El túnel', '2026-12-02')
+
+  await expect(page.getByRole('alert')).toHaveText('El estudiante ya tiene 3 préstamos activos')
+  await expect(page.getByRole('status')).toHaveCount(0)
+})
