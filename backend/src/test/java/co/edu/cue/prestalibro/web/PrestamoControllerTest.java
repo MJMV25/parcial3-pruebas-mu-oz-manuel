@@ -74,7 +74,6 @@ class PrestamoControllerTest {
 
         verifyNoInteractions(servicio);
     }
-        // 2.3 a) Si el servicio no encuentra el préstamo, la API responde 404 con su mensaje.
     @Test
     void devolverUnPrestamoInexistenteResponde404() throws Exception {
         when(servicio.devolver(99L, LocalDate.of(2026, 12, 10)))
@@ -89,7 +88,6 @@ class PrestamoControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("No existe el préstamo 99"));
     }
 
-    // 2.3 b) Si el servicio rechaza la operación por el límite, la API responde 409 con su mensaje.
     @Test
     void elCuartoPrestamoResponde409() throws Exception {
         when(servicio.prestar(any(), any(), any()))
@@ -102,6 +100,18 @@ class PrestamoControllerTest {
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensaje").value("El estudiante ya tiene 3 préstamos activos"));
+    }
+    @Test
+    void unaFechaConFormatoInvalidoResponde400() throws Exception {
+        mockMvc.perform(post("/api/prestamos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"estudianteId": 1, "libroId": 4, "fechaPrestamo": "01/12/2026"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value("El cuerpo de la petición no es válido"));
+
+        verifyNoInteractions(servicio);
     }
     private DetallePrestamo prestamoActivo(Long id) {
         return new DetallePrestamo(id, 1L, "Ana María Gómez", 4L, "El túnel",
