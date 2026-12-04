@@ -2,6 +2,7 @@
 package co.edu.cue.prestalibro.web;
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -12,7 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import co.edu.cue.prestalibro.servicio.DetallePrestamo;
+import co.edu.cue.prestalibro.servicio.OperacionNoPermitidaException;
 import co.edu.cue.prestalibro.servicio.PrestamoServicio;
+import co.edu.cue.prestalibro.servicio.RecursoNoEncontradoException;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -70,6 +73,35 @@ class PrestamoControllerTest {
                 .andExpect(jsonPath("$.mensaje").value("La fecha del préstamo es obligatoria"));
 
         verifyNoInteractions(servicio);
+    }
+        // 2.3 a) Si el servicio no encuentra el préstamo, la API responde 404 con su mensaje.
+    @Test
+    void devolverUnPrestamoInexistenteResponde404() throws Exception {
+        when(servicio.devolver(99L, LocalDate.of(2026, 12, 10)))
+                .thenThrow(new RecursoNoEncontradoException("No existe el préstamo 99"));
+
+        mockMvc.perform(post("/api/prestamos/99/devolucion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fechaDevolucion": "2026-12-10"}
+                                """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensaje").value("No existe el préstamo 99"));
+    }
+
+    // 2.3 b) Si el servicio rechaza la operación por el límite, la API responde 409 con su mensaje.
+    @Test
+    void elCuartoPrestamoResponde409() throws Exception {
+        when(servicio.prestar(any(), any(), any()))
+                .thenThrow(new OperacionNoPermitidaException("El estudiante ya tiene 3 préstamos activos"));
+
+        mockMvc.perform(post("/api/prestamos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"estudianteId": 1, "libroId": 4, "fechaPrestamo": "2026-12-01"}
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("El estudiante ya tiene 3 préstamos activos"));
     }
     private DetallePrestamo prestamoActivo(Long id) {
         return new DetallePrestamo(id, 1L, "Ana María Gómez", 4L, "El túnel",
